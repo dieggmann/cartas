@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cartas contra los amigos</title>
+<style>
+:root{--bg:#ffcf2e;--ink:#111}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.25 "Helvetica Neue",Helvetica,Arial,sans-serif;min-height:100vh}
+#app{max-width:520px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:34px;line-height:1;letter-spacing:-1px;margin:8px 0 18px}
+.card{background:#fff;color:#111;border:3px solid #111;border-radius:12px;padding:14px;margin:0 0 12px;font-weight:700;box-shadow:4px 4px 0 #111;cursor:pointer}
+.card.b{background:#111;color:#fff;font-size:20px;cursor:default;box-shadow:none}
+.card.off{cursor:default}
+.card.sel{outline:4px solid #e63946;transform:translate(-2px,-2px)}
+.card small{display:block;margin-top:6px;font-weight:600;opacity:.6}
+.fill{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px;color:#ffcf2e}
+button{font:inherit;font-weight:800;background:#111;color:#fff;border:0;border-radius:10px;padding:14px 18px;width:100%;margin:6px 0}
+button.alt{background:#fff;color:#111;border:3px solid #111}
+button:disabled{opacity:.35}
+input{font:inherit;width:100%;padding:12px;border:3px solid #111;border-radius:10px;margin:6px 0;background:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.chip{background:#fff;border:2px solid #111;border-radius:99px;padding:4px 10px;font-size:14px}
+.chip.cz{background:#111;color:#fff}
+.chip.off{opacity:.45}
+.msg{margin:12px 0}
+a{color:inherit}
+.code{font-size:46px;letter-spacing:8px;font-weight:900;text-align:center;background:#fff;border:3px solid #111;border-radius:12px;padding:10px;margin:8px 0}
+</style></head>
+<body><div id="app"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* ===== CARTAS =====
+   Texto de las cartas: "Cartas Contra la Humanidad" (Cards Against Humanity), edición en español de España.
+   Licencia Creative Commons BY-NC-SA 2.0 (uso gratuito, sin ánimo de lucro, compartir bajo la misma
+   licencia y dar crédito): https://www.cardsagainsthumanity.com/
+   Una pregunta lleva ____ donde va el hueco. Puedes añadir o quitar cartas en estas listas. */
+const BLACK=[
+"Bebo para olvidar ____.",
+"____: bueno hasta la última gota.",
+"¿Qué es ese sonido?",
+"¿A qué huele?",
+"Durante el sexo, me gusta pensar en ____.",
+"La medicina alternativa ahora usa las propiedades curativas de ____.",
+"Por culpa de un error de marketing El Corte Inglés ha dejado de vender ____.",
+"¿Por qué estoy pegajoso?",
+"Hoy el tío de Bricomanía construirá ____.",
+"¿Qué me traje de Marruecos?",
+"¿Qué ayuda a Obama a relajarse?",
+"____. ¡Chócala!",
+"Durante el comúnmente infravalorado Período Marrón de Picasso, hizo cientos de pinturas de ____.",
+"It's a trap!",
+"¿Qué es lo que más le gusta a Aznar?",
+"¡A que no puedes comer sólo uno!",
+"La guerra sirve para ____.",
+"¿Qué es lo que no te gustaría encontrar en un plato de comida china?",
+"¿Cuál es el próximo juguete del HappyMeal™?",
+"Este año, en vez de carbón, Papa Noel traerá ____ a los niños malos.",
+"¿Cómo mantengo estable mi relación de pareja?",
+"Cuando sea Presidente, crearé el ministerio de ____.",
+"¿Cuál es mi poder secreto?",
+"EE.UU. ha empezado a enviar ____ a los niños de Afghanistan.",
+"Ojalá no hubiese perdido el manual de ____.",
+"¿Por qué no puedo dormir por las noches?",
+"Cuando esté en la cárcel, meteré ____ de contrabando.",
+"¿Qué toma Vin Diesel para cenar?",
+"El paraíso está lleno de ____.",
+"¿Qué es lo que hay que hacer para llevarte a la cama?",
+"Cuando sea millonario, levantaré una estatua de 20 metros en conmemoración de ____.",
+"¿Qué encontraría tu abuela perturbador pero extrañamente encantador?",
+"En la nueva película original de Disney Channel, Hannah Montana se enfrenta por primera vez con ____.",
+"¿Cuál es el vicio secreto de Batman?",
+"¿Qué me llevaría en un viaje al pasado para convencer a la gente de que soy un poderoso mago?",
+"¿Cuál es mi anti-droga?",
+"La Liga de Fútbol ha prohibido ____ por dar a los jugadores una ventaja injusta.",
+"¿____? ¡Hay una aplicación para eso!",
+"¿Qué me produce gases incontrolados?",
+"¿Qué es lo más crujiente?",
+"¿A qué huelen las personas mayores?",
+"____: probado en niños, aprobado por las madres.",
+"¿Qué mejora con los años?",
+"Lo siento, acabo de ____.",
+"A los blancos les gusta ____.",
+"La vida era difícil para los cavernícolas antes de ____.",
+"¿Quién ha robado las galletas del tarro de las galletas?",
+"¿Qué es lo más emo?",
+"Antes de matarle, Señor Bond, me gustaría enseñarle ____.",
+"La excursión al campo fue completamente arruinada por ____.",
+"¿Qué es el mejor amigo de una chica?",
+"Los estudios demuestran que las ratas de laboratorio resuelven laberintos un 50% más rápido tras ser expuestas a ____.",
+"¿Qué me han estado ocultando mis padres?"];
+const WHITE=[
+"Barack Obama.",
+"Txeroki.",
+"Esperanza Aguirre.",
+"Correrse en una piscina llena de lágrimas de niño.",
+"Un sombrero muy guay.",
+"Auschwitz.",
+"Tirarse un pedo e irse.",
+"Un pelo púbico desviado.",
+"Pelotas.",
+"Rito de apareamiento.",
+"Olor a viejos.",
+"Un terrorista gracioso.",
+"Fuego amigo.",
+"Frigo pie.",
+"Keanu Reeves.",
+"Carne de vaca loca.",
+"Christopher Walken.",
+"Sean Connery.",
+"Sean Penn.",
+"El huracán Katrina.",
+"Racismo.",
+"Travestis que dan el pego.",
+"Tocamientos genitales.",
+"El 11-M.",
+"Esperar hasta el matrimonio.",
+"El clítoris.",
+"Tíos que no vuelven a llamar.",
+"Toma dos tazas.",
+"Una tortuga mordiendo la punta de tu pene.",
+"Pedófilos.",
+"Bono.",
+"Michael Jackson.",
+"Skeletor.",
+"La canción del Tiburón.",
+"Impotencia.",
+"Natalie Portman.",
+"El Big Bang.",
+"Bromas sobre el Holocausto en un momento inoportuno.",
+"Chupar un Pirulo.",
+"Gansos.",
+"¿Abejas?",
+"Los judíos.",
+"Los gays.",
+"SIDA.",
+"Monaguillos.",
+"La tuna.",
+"Sobrecompensación.",
+"Esas veces en las que te entra arena en la vagina.",
+"Gary Coleman.",
+"Una fiesta de cumpleaños decepcionante.",
+"Intercambiar saludos.",
+"Su Alteza Real, la Reina Isabel II.",
+"Menstruación.",
+"Tener un gatillazo en los preliminares.",
+"El Teletubby gay.",
+"Propaganda homosexual.",
+"Practicar un aborto usando una percha.",
+"La Sagrada Biblia.",
+"Cienciología.",
+"Tom Cruise.",
+"Todas las gambas que puedas comer por 4.99€.",
+"Despertarse medio desnudo en el parking del McDonalds.",
+"Ana Ros Quintana.",
+"Ataques de dinosaurios.",
+"Protector dental.",
+"Condones de sabores.",
+"Abstinencia.",
+"Nazis.",
+"América.",
+"Calentamiento global.",
+"Ciencia.",
+"Chupa Chups.",
+"Un aumento de pechos asimétrico.",
+"Hacerlo por el culo.",
+"Andar como un retrasado.",
+"Pezones empitonados.",
+"Desodorante Axe.",
+"Paris Hilton.",
+"Hara-Kiri.",
+"Bond, James Bond.",
+"Lamer algo y luego decir que es tuyo.",
+"Comer hasta vomitar.",
+"Autocanibalismo.",
+"Piercings genitales.",
+"Esa cosa que electrocuta tus abdominales.",
+"Cagar en la sopa.",
+"Comportarse como un gilipollas con los niños.",
+"Pedofilia.",
+"Alcoholismo.",
+"Un feto.",
+"Que entren a robar en tu casa y que violes a los ladrones.",
+"Levadura.",
+"Curar la homosexualidad con la oración.",
+"Kanye West.",
+"Pubertad.",
+"200 gramos de heroína mexicana.",
+"Agricultura.",
+"Dinámicas de grupo.",
+"El conejo de Nesquick.",
+"Trolls.",
+"Un mar de problemas.",
+"Obesidad.",
+"Meetic.es.",
+"Caballerosidad.",
+"Un halcón con una gorra en la cabeza.",
+"Fabada Litoral.",
+"Eduard Punset.",
+"¡¡¡BATMAN!!!",
+"El café más caro del Starbucks.",
+"Una ensalada de Telepizza.",
+"Estar en la llama.",
+"Amigos que se comen todas tus patatas fritas.",
+"Gente negra.",
+"Niños y petas. Hombres.",
+"Frank de la Jungla.",
+"El KKK.",
+"Preguntas de selectividad basadas en la raza.",
+"Polvorones.",
+"Bukkake pixelado.",
+"Lluvias doradas.",
+"Comerse la Nocilla a cucharadas.",
+"Tiger Woods.",
+"El golpe de Estado del 23 de febrero.",
+"Gandhi.",
+"Un curandero.",
+"Hacer pucheritos.",
+"Limpieza étnica.",
+"Phoskitos.",
+"Mi colección de juguetes sexuales de alta tecnología.",
+"Huevos de pterodáctilo.",
+"Ronald Reagan.",
+"Will Smith.",
+"Dr. Martin Luther King, Jr.",
+"Esclavitud.",
+"Jägerbomb.",
+"Fantasmas.",
+"Selección natural.",
+"Espinete.",
+"Sufragio femenino.",
+"Diseño inteligente.",
+"Levantar el cuello de la camisa.",
+"Las vías del metro.",
+"Necrofilia.",
+"Torsión testicular.",
+"Lactancia.",
+"Dulce, dulce venganza.",
+"Minas terrestres.",
+"Cabras comiendo latas.",
+"Los discapacitados profundos.",
+"Profesores sustitutos.",
+"Los gitanos.",
+"Elmo cosquillas.",
+"Esta respuesta es post-moderna.",
+"Dos enanos cagando en un cubo.",
+"Mi alma.",
+"Mis genitales.",
+"Hacerlo con otra persona delante de tu novia.",
+"Pasivo-agresividad.",
+"DogChow.",
+"Transporte de fluidos.",
+"Combustión humana espontánea.",
+"La marcha atrás.",
+"Otra maldita película de vampiros.",
+"El perro de Chocapic.",
+"Justin Bieber.",
+"Heath Ledger.",
+"Tiempo para uno mismo.",
+"Incesto.",
+"Tensión sexual.",
+"La sangre de Cristo.",
+"Mahoma.",
+"Emociones.",
+"Viagra.",
+"Ser rico.",
+"Fantasías con leñadores.",
+"Padres muertos.",
+"Chupar algunas pollas para no ser reclutado.",
+"Una pistola de agua llena de meado de gato.",
+"Poluciones nocturnas.",
+"Ser fabuloso.",
+"Arnold Schwarzenegger.",
+"Esbozar una sonrisa ante la mención de Camboya.",
+"Motosierras en vez de manos.",
+"Darth Vader.",
+"Bob Esponja.",
+"Atún en lata con extra de delfín.",
+"Vikingos.",
+"El corazón de un niño.",
+"Lepra.",
+"Britney Spears a los 55.",
+"Un buen salchichón.",
+"Asiáticos que no son muy buenos en mates.",
+"Una gran expectativa sobre nada.",
+"Una rascada clandestina de culo.",
+"Polvo de ángel.",
+"Decirle adiós a Dios.",
+"Un agujero del culo blanqueado.",
+"La placenta.",
+"Yo nunca.",
+"Familias gitanas.",
+"Cards Against Humanity.",
+"Empollones.",
+"Destrucción mutua asegurada.",
+"Miedo a los desconocidos.",
+"Un bocata de albóndigas.",
+"Idiotas con sus iPhones.",
+"Declaración de los Derechos Humanos.",
+"Preadolescentes.",
+"Existencialistas.",
+"Baltasar Garzón.",
+"Esmegma.",
+"Morir de disentería.",
+"Los niños de la guerra.",
+"El Papa.",
+"William Shatner.",
+"Envidia de pene.",
+"Complejo de Edipo.",
+"Soy amigo de tu padre en Facebook™.",
+"Genghis Khan.",
+"Una tortura china.",
+"Mi vida sexual.",
+"Oompa Loompas.",
+"Un giro de guión de M. Night Shyamalan.",
+"Tercera base.",
+"Dejar un mensaje de voz incómodo.",
+"Hacerse un dedo.",
+"José María Aznar.",
+"Gente que huele sus propios calcetines.",
+"Catapultas.",
+"Semen de ballena.",
+"Barón Rojo.",
+"Los Pecos.",
+"Comer sandía.",
+"Un hombre de mediana edad en patines.",
+"Artefactos explosivos caseros.",
+"Estrógeno.",
+"Una mujer negra descarada.",
+"Peleas de pollos.",
+"Manazas.",
+"Lesbianas nazis borrachas que dan palizas.",
+"(Estoy haciendo ejercicios vaginales ahora mismo.)",
+"Porno alemán sadomasoquista.",
+"Gloryholes.",
+"¡Cachorritos!",
+"Una paja triste.",
+"Felación al volante.",
+"La abuelita.",
+"Tener la mandíbula inmovilizada.",
+"Un micropene.",
+"Sentir miedo de ti mismo.",
+"P¡jaros que no pueden volar.",
+"Ropa interior comestible.",
+"Un malentendido guarrete.",
+"Herpes labial.",
+"La trama de una película de Michael Bay.",
+"Abdominales espectaculares.",
+"Don Limpio, justo detrás de ti.",
+"Sexo con señoras gordas.",
+"Robert Downey, Jr.",
+"Ir a una orgía sólo por la comida.",
+"Zorritas.",
+"Una explosión termonuclear.",
+"Un molino lleno de cadáveres.",
+"El Santiago Bernabeu.",
+"Pezones que se escapan del vestido.",
+"Música New Age.",
+"Solos de saxofón.",
+"Masturbación.",
+"Prepucio.",
+"Quitarte la camiseta.",
+"Tamborileros.",
+"Seducción.",
+"Gente pobre.",
+"Gente sin hogar.",
+"Arcoiris y rayos de sol.",
+"Una LAN party.",
+"Follamigos.",
+"Gancho de izquierda.",
+"Limpiarle el culo.",
+"Focusín.",
+"Muestras gratuitas.",
+"Gladiadores Americanos.",
+"Mear una piedra del riñón.",
+"Accidentes de caza.",
+"Enfermedad de las vacas locas.",
+"Bolsitas de té.",
+"Paisanos sin culo.",
+"El sur.",
+"Meterse una buena raya.",
+"Echar un vistazo.",
+"Piruletas enormes.",
+"Heineken.",
+"Federico Jiménez Losantos.",
+"Un canalillo generoso.",
+"Chester Cheetah.",
+"Aguafiestas.",
+"Música turbo-folk de Europa del este.",
+"Cagarse encima.",
+"Viejos japoneses.",
+"Gente blanca.",
+"Una erección que dura más de cuatro horas.",
+"Pavonearse.",
+"Porno con tentáculos.",
+"El perineo.",
+"El Cascanueces.",
+"Barriga en forma de culo.",
+"\"Twitteando\".",
+"Amputados.",
+"Patinaje artístico sobre hielo con personas del mismo sexo.",
+"El equipo de gimnasia chino.",
+"Labios vaginales enormes.",
+"Una vida de tristeza.",
+"Asaltar tumbas.",
+"Ponerse la ropa interior al revés para no tener que lavarla.",
+"Síndrome de colon irritable.",
+"La paz mundial.",
+"Centauros.",
+"Bajas civiles.",
+"La Macarena.",
+"La carrera de actor de Shaquille O'Neal.",
+"Judíos con el pelo a lo afro.",
+"Gente cachonda.",
+"El testículo perdido de Lance Armstrong.",
+"Stephen Hawking diciendo guarradas.",
+"Chicas que no deberían desmadrarse.",
+"Italianos.",
+"Mi relación de pareja.",
+"Pilotos kamikaze.",
+"Arcadas.",
+"Represión.",
+"Cortar cabelleras.",
+"Trabajar como un chino.",
+"Francisco Franco.",
+"2 Girls 1 Cup.",
+"Bolas chinas.",
+"Concursos de belleza infantil.",
+"Se ha escrito un crimen.",
+"Fricción.",
+"Violar a un conocido.",
+"¡¡¡Sexo sorpresa!!!",
+"Lanzamiento de enanos.",
+"Una lobotomía hecha con un picahielos.",
+"La vagina de Pilar Bardem.",
+"Niños con correas.",
+"Actitud.",
+"Un camello de dibujos animados disfrutando el fresco sabor de un cigarrillo.",
+"Acurrucarse con tu pareja.",
+"Múltiples heridas por apuñalamiento.",
+"Emborracharse con enjuague bucal.",
+"Esnifar pegamento.",
+"Hulk Hogan.",
+"El gay que aparece en todas las series modernas.",
+"Constantino Romero durmiendo en un colchón LoMonaco™.",
+"Bestialidad.",
+"Colegios tradicionalmente negros.",
+"Beber solo.",
+"Niños con cáncer de culo.",
+"Cagar y bautizarlo.",
+"Mujeres en anuncios de yogurt.",
+"Manos de pianista.",
+"Whiskas Premium.",
+"Un sorteo de bofetadas.",
+"Hacer lo correcto.",
+"World of Warcraft.",
+"Desayunar con la reina.",
+"Ocultar una erección.",
+"Mearse un poquito.",
+"Cuando te tiras un pedo y te cagas un poquito.",
+"Hacer trampas en las Olimpiadas Especiales.",
+"La estupidez del ser humano.",
+"Desayunar un burrito con olor a culo.",
+"Pedos vaginales.",
+"Dar el 110%.",
+"Robarle la novia a otro.",
+"Enseñarle a un robot a amar.",
+"Re-regalar.",
+"Atracar un banco de esperma.",
+"Alimentar a Montserrat Caballé.",
+"Darse por culo debajo de las sábanas.",
+"Un Tamagotchi™ abandonado.",
+"Un mongolo musculado.",
+"Morir.",
+"Comerse las galletas antes de la venta benéfica.",
+"Comer directamente de la olla.",
+"Hacer un reloj de arena.",
+"Sexo oral no recíproco.",
+"Guiñarle el ojo a los viejos.",
+"Ligar en la clínica de aborto.",
+"Cabrearte tanto que te empalmas.",
+"Escuchar atentamente.",
+"Bebés muertos.",
+"Una carrera de sillas de ruedas hasta la muerte.",
+"Un mono fumando un cigarrillo.",
+"Demasiada gomina.",
+"Un mimo teniendo un ataque al corazón.",
+"Pacman comiendo corrida descontroladamente.",
+"Un relato erótico de Harry Potter.",
+"Peanut Butter Jelly Time.",
+"Kim Jong-il."];
+
+/* ===== FIREBASE ===== */
+const CFG={apiKey:"AIzaSyAmep6Bk8eiGb_nibswJi7xd2qXciS_LaI",authDomain:"cartashumanidad666.firebaseapp.com",databaseURL:"https://cartashumanidad666-default-rtdb.europe-west1.firebasedatabase.app",projectId:"cartashumanidad666",storageBucket:"cartashumanidad666.firebasestorage.app",messagingSenderId:"617516763089",appId:"1:617516763089:web:b6f81892f542ded8c382f0"};
+firebase.initializeApp(CFG);
+const db=firebase.database();
+
+/* ===== UTILIDADES ===== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function mulberry(a){return function(){var t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+const shS=(a,s)=>{a=a.slice();const r=mulberry(s);for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let ref,R=null,me='',view=null,sel=null,code='',err='',busy=false,lk='',joined=false;
+let myName='';try{myName=localStorage.getItem('cch_nm')||''}catch(e){}
+const hashCode=location.hash.slice(1).toUpperCase().slice(0,4);
+
+/* ===== REGLAS (cada acción es una transacción sobre la sala) ===== */
+const ord=R=>Object.entries(R.players||{}).sort((a,b)=>a[1].t-b[1].t||(a[0]<b[0]?-1:1)).map(x=>x[0]);
+const isOn=(R,n)=>R.players[n]&&R.players[n].on!==false;
+const hand=(R,n)=>Object.values((R.hands||{})[n]||{});
+function deal(R,n){
+  const W=shS(WHITE,R.seed),h=hand(R,n);
+  while(h.length<7){h.push(W[R.wi%W.length]);R.wi++}
+  R.hands=R.hands||{};R.hands[n]=h;
+}
+function nextCzar(R){
+  const o=ord(R);let i=o.indexOf(R.czar);
+  for(let k=0;k<o.length;k++){i=(i+1)%o.length;if(isOn(R,o[i]))break}
+  R.czar=o[i];
+}
+function round(R){
+  R.black=shS(BLACK,R.seed+1)[R.bi%BLACK.length];R.bi++;
+  delete R.plays;R.win='';R.phase='playing';
+  if(!isOn(R,R.czar))nextCzar(R);
+  ord(R).forEach(n=>deal(R,n));
+}
+function join(R,n){
+  if(!R.players)R.players={};
+  if(!R.players[n]){R.players[n]={s:0,t:Date.now(),on:true};if(R.phase!='lobby')deal(R,n)}
+  else R.players[n].on=true;
+}
+function start(R,n){
+  if(R.phase!='lobby'||R.host!=n||ord(R).filter(x=>isOn(R,x)).length<3)return;
+  R.czar=ord(R)[0];round(R);
+}
+function check(R){
+  if(R.phase!='playing')return;
+  const need=ord(R).filter(x=>isOn(R,x)&&x!=R.czar).length;
+  if(need>0&&Object.keys(R.plays||{}).length>=need)R.phase='judging';
+}
+function play(R,n,i){
+  if(R.phase!='playing'||R.czar==n||(R.plays||{})[n])return;
+  const h=hand(R,n);if(!h[i])return;
+  R.plays=R.plays||{};R.plays[n]=h.splice(i,1)[0];R.hands[n]=h;check(R);
+}
+function pick(R,n,k){
+  if(R.phase!='judging'||R.czar!=n||!(R.plays||{})[k])return;
+  R.win=k;R.players[k].s++;R.phase='result';
+}
+function next(R,n){
+  if(R.phase!='result'||!(n==R.czar||n==R.host))return;
+  nextCzar(R);round(R);
+}
+function skip(R,n){
+  if(R.host!=n||(R.phase!='playing'&&R.phase!='judging'))return;
+  nextCzar(R);round(R);
+}
+const tx=fn=>ref.transaction(r=>{if(!r)return r;fn(r);return r});
+
+/* ===== VISTA PERSONAL (cada jugador solo recibe su mano en pantalla) ===== */
+function mkView(R,me){
+  const pls=R.plays||{},r=R.phase=='judging'||R.phase=='result';
+  const keys=shS(Object.keys(pls).sort(),(R.seed||1)+(R.bi||0));
+  return{ph:R.phase,code,host:R.host==me,czar:R.czar||'',isCz:R.czar==me,black:R.black||'',hand:hand(R,me),
+    played:me in pls,n:keys.length,
+    pl:ord(R).map(n=>({n,s:R.players[n].s||0,on:isOn(R,n),d:n in pls})),
+    plays:r?keys.map(k=>({c:pls[k],k,n:R.phase=='result'?k:''})):[],
+    win:r&&R.win?keys.indexOf(R.win):-1};
+}
+
+/* ===== CONEXIÓN ===== */
+function fail(m){busy=false;err=m;view=null;joined=false;if(ref)ref.off();render()}
+function presence(){
+  const pr=ref.child('players/'+me+'/on');
+  db.ref('.info/connected').on('value',s=>{if(s.val()){pr.onDisconnect().set(false);pr.set(true)}});
+}
+function listen(){
+  history.replaceState(null,'','#'+code);
+  ref.on('value',s=>{
+    const v=s.val();
+    if(!v){if(!joined)fail('No existe esa partida. Revisa el código.');return}
+    R=v;
+    if(!joined){joined=true;tx(r=>join(r,me));presence()}
+    if(!R.players||!R.players[me])return;
+    view=mkView(R,me);busy=false;err='';render();
+    if(R.host==me&&R.phase=='playing'){
+      const need=ord(R).filter(x=>isOn(R,x)&&x!=R.czar).length;
+      if(need>0&&Object.keys(R.plays||{}).length>=need)tx(check);
+    }
+  },e=>fail('Error de conexión: '+e.message));
+}
+function create(name){
+  code=[...Array(4)].map(()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.random()*23|0]).join('');
+  ref=db.ref('salas/'+code);joined=true;
+  ref.transaction(r=>r?undefined:{seed:Math.random()*1e9|0,wi:0,bi:0,phase:'lobby',host:name,
+    players:{[name]:{s:0,t:Date.now(),on:true}}},(e,ok)=>{
+    if(e){fail('Error: '+e.message);return}
+    if(!ok){create(name);return}
+    presence();listen();
+  },false);
+}
+function act(t,i){
+  const k=view&&view.plays[i]?view.plays[i].k:null;
+  if(t=='play')tx(r=>play(r,me,i));
+  else if(t=='pick')tx(r=>pick(r,me,k));
+  else if(t=='next')tx(r=>next(r,me));
+  else if(t=='start')tx(r=>start(r,me));
+  else if(t=='skip')tx(r=>skip(r,me));
+  sel=null;
+}
+function go(k){
+  const n=$('nm').value.replace(/[.$#\[\]\/]/g,'').trim();
+  if(!n){err='Escribe tu nombre';render();return}
+  try{localStorage.setItem('cch_nm',n)}catch(e){}
+  me=myName=n;err='';busy=true;
+  if(k=='h')create(n);
+  else{
+    const cd=$('cd').value.trim().toUpperCase();
+    if(cd.length!=4){busy=false;err='El código tiene 4 letras';render();return}
+    code=cd;ref=db.ref('salas/'+code);joined=false;listen();
+  }
+  render();
+}
+function share(){
+  const url=location.href.split('#')[0]+'#'+code;
+  if(navigator.share)navigator.share({title:'Cartas contra los amigos',text:'Únete a mi partida',url}).catch(()=>{});
+  else if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>alert('Enlace copiado'));
+}
+
+/* ===== PANTALLAS ===== */
+const bc=f=>{const t=esc(view.black),fl='<span class="fill">'+(f?esc(f):'______')+'</span>';
+  return '<div class="card b off">'+(t.indexOf('____')>=0?t.split('____').join(fl):t+(f?'<br><br>'+fl:''))+'</div>'};
+const wc=(c,i,click,extra)=>'<div class="card'+(click?'':' off')+(sel===i&&click?' sel':'')+'"'+
+  (click?' onclick="sel='+i+';render()"':'')+'>'+esc(c)+(extra?'<small>'+esc(extra)+'</small>':'')+'</div>';
+const btn=(l,a,dis,alt)=>'<button'+(alt?' class="alt"':'')+(dis?' disabled':'')+' onclick="'+a+'">'+l+'</button>';
+
+function render(){
+  let h='<h1>Cartas contra los amigos</h1>';
+  if(err)h+='<p class="msg">⚠️ '+esc(err)+'</p>';
+  if(!view){
+    if(busy)h+='<p class="msg">Conectando…</p>';
+    else h+='<input id="nm" placeholder="Tu nombre" maxlength="14" value="'+esc(myName)+'">'+
+      btn('Crear partida','go(\'h\')')+
+      '<p class="msg">O únete a una existente:</p>'+
+      '<input id="cd" placeholder="Código de 4 letras" maxlength="4" style="text-transform:uppercase" value="'+esc(hashCode)+'">'+
+      btn('Unirme','go(\'j\')',0,1)+
+      '<p class="msg" style="font-size:13px;font-weight:600">Contenido para mayores de 17 años. Cartas de <a href="https://www.cardsagainsthumanity.com/">Cartas Contra la Humanidad</a> (CC BY-NC-SA 2.0), uso gratuito y sin ánimo de lucro.</p>';
+  }else{
+    const k=view.ph+view.black;if(k!==lk){sel=null;lk=k}
+    const v=view;
+    h+='<div class="chips">'+v.pl.map(x=>'<span class="chip'+(x.n==v.czar&&v.ph!='lobby'?' cz':'')+(x.on?'':' off')+'">'+
+      esc(x.n)+(v.ph=='lobby'?'':' · '+x.s)+(v.ph=='playing'&&x.d?' ✓':'')+'</span>').join('')+'</div>';
+    if(v.ph=='lobby'){
+      h+='<p class="msg">Código de la partida</p><div class="code">'+esc(v.code)+'</div>'+btn('Compartir enlace','share()',0,1)+
+        (v.host?btn('Empezar (mínimo 3 jugadores)','act(\'start\')',v.pl.filter(x=>x.on).length<3):
+        '<p class="msg">Esperando a que el anfitrión empiece…</p>');
+    }else{
+      h+='<p class="msg">Zar de cartas: '+esc(v.czar)+(v.isCz?' (tú)':'')+'</p>';
+      if(v.ph=='playing'){
+        h+=bc();
+        const need=v.pl.filter(x=>x.on&&x.n!=v.czar).length;
+        if(v.isCz)h+='<p class="msg">Eres el zar. Esperando respuestas ('+v.n+'/'+need+')…</p>';
+        else if(v.played)h+='<p class="msg">Carta enviada. Esperando al resto ('+v.n+'/'+need+')…</p>';
+        else h+=v.hand.map((c,i)=>wc(c,i,1)).join('')+btn('Jugar esta carta','act(\'play\','+sel+')',sel===null);
+      }else if(v.ph=='judging'){
+        h+=bc();
+        if(v.isCz)h+=v.plays.map((x,i)=>wc(x.c,i,1)).join('')+btn('Elegir ganadora','act(\'pick\','+sel+')',sel===null);
+        else h+='<p class="msg">'+esc(v.czar)+' está eligiendo…</p>'+v.plays.map((x,i)=>wc(x.c,i,0)).join('');
+      }else if(v.ph=='result'){
+        const w=v.plays[v.win];
+        h+=bc(w.c)+'<p class="msg">🏆 '+esc(w.n)+' se lleva el punto</p>'+
+          v.plays.map((x,i)=>i==v.win?'':wc(x.c,i,0,x.n)).join('')+
+          (v.isCz||v.host?btn('Siguiente ronda','act(\'next\')'):'<p class="msg">Esperando al zar…</p>');
+      }
+      if(v.host&&v.ph!='result')h+=btn('Saltar ronda (si alguien se ha ido)','act(\'skip\')',0,1);
+    }
+  }
+  $('app').innerHTML=h;
+}
+render();
+</script></body></html>
